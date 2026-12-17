@@ -21,6 +21,7 @@
 - ASP.NET Core MVC
 - Entity Framework Core
 - SQL Server
+- HTML, CSS, JavaScript
 - GitHub
 
 ## Требования заказчика
@@ -53,8 +54,11 @@
 
 ## Нормализация данных
 
-Для устранения повторяющихся данных общая
-таблица будет разделена на 8 связанных таблиц.
+Для устранения повторяющихся данных общая таблица разделена на 8 связанных таблиц.
+
+1. 1НФ: каждое блюдо заказа хранится отдельной строкой в OrderItems.
+2. 2НФ: сведения о заказе и блюде вынесены в Orders и Products.
+3. 3НФ: клиенты, сотрудники, категории и способы оплаты вынесены в отдельные таблицы. Цена в OrderItems сохраняется на момент заказа.
 
 | Таблица | Назначение |
 |---|---|
@@ -66,6 +70,65 @@
 | OrderItems | Состав заказа |
 | Payments | Оплата |
 | PaymentMethods | Способы оплаты |
+
+## ER-диаграмма
+
+```mermaid
+erDiagram
+    Categories ||--o{ Products : CategoryId
+    Customers ||--o{ Orders : CustomerId
+    Employees ||--o{ Orders : EmployeeId
+    Orders ||--o{ OrderItems : OrderId
+    Products ||--o{ OrderItems : ProductId
+    Orders ||--o{ Payments : OrderId
+    PaymentMethods ||--o{ Payments : PaymentMethodId
+    Customers {
+        int Id PK
+        string Name
+        string Phone
+    }
+    Employees {
+        int Id PK
+        string Name
+    }
+    Categories {
+        int Id PK
+        string Name
+    }
+    PaymentMethods {
+        int Id PK
+        string Name
+    }
+    Products {
+        int Id PK
+        string Name
+        decimal Price
+        int CategoryId FK
+    }
+    Orders {
+        int Id PK
+        datetime Date
+        int CustomerId FK
+        int EmployeeId FK
+    }
+    OrderItems {
+        int Id PK
+        int OrderId FK
+        int ProductId FK
+        int Quantity
+        decimal Price
+    }
+    Payments {
+        int Id PK
+        int OrderId FK
+        int PaymentMethodId FK
+        decimal Amount
+    }
+```
+
+## Миграции
+
+Первая миграция создаёт 8 таблиц и внешние ключи. Вторая переносит все 8 заказов из ТЗ в нормализованные таблицы.
 
 ## Этапы разработки
 
@@ -82,3 +145,23 @@
 
 Рабочая программа для управления сувлачной
 с базой данных и веб-интерфейсом.
+
+## Запуск
+
+В PowerShell из папки проекта:
+
+```powershell
+$env:Path += ";$env:USERPROFILE\.dotnet\tools"
+sqllocaldb start MSSQLLocalDB
+dotnet ef database update
+$env:SOUVLAKI_ADMIN_PASSWORD = Read-Host "Пароль администратора"
+$env:SOUVLAKI_CASHIER_PASSWORD = Read-Host "Пароль кассира"
+dotnet dev-certs https --trust
+dotnet run --launch-profile https
+```
+
+Пароли задаются локально, не менее 8 символов. Используйте разные пароли, не сохраняйте их в репозитории. Логин администратора — admin, кассира — cashier.
+
+Администратор управляет блюдами, клиентами, заказами, сотрудниками, категориями и способами оплаты. Оплата учитывается в базе, без подключения платёжной системы. Кассир просматривает меню, работает с клиентами и создаёт заказы.
+
+Миграции создают 8 таблиц и переносят исходные заказы. Запросы для проверки базы находятся в Queries.sql.
