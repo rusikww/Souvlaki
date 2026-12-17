@@ -11,6 +11,7 @@ builder.Services.AddDbContext<SouvlakiContext>(options =>
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Denied";
     });
