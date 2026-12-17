@@ -10,3 +10,18 @@ if (search) {
         }
     });
 }
+
+const quantities = document.querySelectorAll(".quantity");
+const total = document.getElementById("total");
+
+if (total) {
+    for (const input of quantities) {
+        input.addEventListener("input", function () {
+            let sum = 0;
+            for (const item of quantities) {
+                sum += Number(item.value) * Number(item.dataset.price);
+            }
+            total.textContent = sum.toFixed(2);
+        });
+    }
+}
