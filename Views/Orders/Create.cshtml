@@ -1,0 +1,55 @@
+@model List<Product>
+@{
+    ViewData["Title"] = "Новый заказ";
+    var customers = (List<Customer>)ViewBag.Customers;
+    var employees = (List<Employee>)ViewBag.Employees;
+    var methods = (List<PaymentMethod>)ViewBag.Methods;
+}
+<h1>Новый заказ</h1>
+<p class="text-danger">@ViewBag.Error</p>
+<form asp-action="Create" method="post">
+    <div class="edit-form">
+        <label>Клиент</label>
+        <select name="customerId" class="form-select mb-2" required>
+            @foreach (var c in customers)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+        <label>Сотрудник</label>
+        <select name="employeeId" class="form-select mb-2" required>
+            @foreach (var e in employees)
+            {
+                <option value="@e.Id">@e.Name</option>
+            }
+        </select>
+        <label>Способ оплаты</label>
+        <select name="paymentMethodId" class="form-select mb-3" required>
+            @foreach (var m in methods)
+            {
+                <option value="@m.Id">@m.Name</option>
+            }
+        </select>
+    </div>
+    <table class="table">
+        <thead><tr><th>Блюдо</th><th>Цена</th><th>Количество</th></tr></thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.Name</td>
+                <td>@p.Price руб.</td>
+                <td>
+                    <input type="hidden" name="productIds" value="@p.Id">
+                    <input type="number" name="quantities" value="0" min="0" max="100"
+                           data-price="@p.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                           class="form-control quantity" required>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <p>Сумма: <strong id="total">0</strong> руб.</p>
+    <button class="btn btn-success">Создать заказ</button>
+    <a asp-action="Index">Назад</a>
+</form>
