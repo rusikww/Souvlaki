@@ -1,0 +1,15 @@
+@model Customer
+@{
+    ViewData["Title"] = "Клиент";
+}
+<h1>Клиент</h1>
+<form asp-action="Edit" method="post" class="edit-form">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Id" type="hidden">
+    <label>Имя</label>
+    <input asp-for="Name" class="form-control mb-2" maxlength="100" required>
+    <label>Телефон</label>
+    <input asp-for="Phone" class="form-control mb-3" maxlength="30" required>
+    <button class="btn btn-success">Сохранить</button>
+    <a asp-action="Index">Назад</a>
+</form>
