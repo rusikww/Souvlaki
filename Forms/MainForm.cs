@@ -19,24 +19,29 @@ public class MainForm : Form
     public MainForm(bool isAdmin)
     {
         this.isAdmin = isAdmin;
-        Text = "Сувлачная — " + (isAdmin ? "Администратор" : "Кассир");
+        if (isAdmin)
+            Text = "Сувлачная — Администратор";
+        else
+            Text = "Сувлачная — Кассир";
         ClientSize = new Size(1000, 620);
         MinimumSize = new Size(720, 420);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var menu = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 45, Padding = new Padding(5) };
-        var names = isAdmin
-            ? new[] { "Меню", "Заказы", "Клиенты", "Блюда", "Сотрудники", "Категории", "Способы оплаты" }
-            : new[] { "Меню", "Заказы", "Клиенты" };
+        FlowLayoutPanel menu = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 45, Padding = new Padding(5) };
+        string[] names;
+        if (isAdmin)
+            names = new[] { "Меню", "Заказы", "Клиенты", "Блюда", "Сотрудники", "Категории", "Способы оплаты" };
+        else
+            names = new[] { "Меню", "Заказы", "Клиенты" };
 
         foreach (string name in names)
         {
-            var button = new Button { Text = name, AutoSize = true, Height = 30 };
-            button.Click += (_, _) => OpenSection(name);
+            Button button = new Button { Text = name, AutoSize = true, Height = 30 };
+            button.Click += Menu_Click;
             menu.Controls.Add(button);
         }
 
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42, Padding = new Padding(5) };
+        FlowLayoutPanel toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42, Padding = new Padding(5) };
         toolbar.Controls.Add(new Label { Text = "Поиск:", AutoSize = true, Padding = new Padding(0, 5, 0, 0) });
         toolbar.Controls.Add(search);
         toolbar.Controls.Add(add);
@@ -46,15 +51,40 @@ public class MainForm : Form
         Controls.Add(toolbar);
         Controls.Add(menu);
 
-        search.TextChanged += (_, _) => Execute(Reload);
-        add.Click += (_, _) => Execute(() => EditRecord(0));
-        edit.Click += (_, _) =>
-        {
-            if (grid.CurrentRow != null)
-                Execute(() => EditRecord(Convert.ToInt32(grid.CurrentRow.Cells[0].Value)));
-        };
+        search.TextChanged += Search_TextChanged;
+        add.Click += Add_Click;
+        edit.Click += Edit_Click;
+        Shown += MainForm_Shown;
+    }
 
-        Shown += (_, _) => OpenSection("Меню");
+    private void MainForm_Shown(object? sender, EventArgs e)
+    {
+        OpenSection("Меню");
+    }
+
+    private void Menu_Click(object? sender, EventArgs e)
+    {
+        if (sender is Button button)
+            OpenSection(button.Text);
+    }
+
+    private void Search_TextChanged(object? sender, EventArgs e)
+    {
+        ReloadSafe();
+    }
+
+    private void Add_Click(object? sender, EventArgs e)
+    {
+        EditSafe(0);
+    }
+
+    private void Edit_Click(object? sender, EventArgs e)
+    {
+        if (grid.CurrentRow != null)
+        {
+            int id = Convert.ToInt32(grid.CurrentRow.Cells[0].Value);
+            EditSafe(id);
+        }
     }
 
     private void OpenSection(string name)
@@ -63,18 +93,42 @@ public class MainForm : Form
         add.Visible = name != "Меню";
         edit.Visible = name != "Меню" && name != "Заказы";
         search.Clear();
-        Execute(Reload);
+        ReloadSafe();
     }
 
-    private void Execute(Action action)
+    private void ReloadSafe()
     {
-        try { action(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка"); }
+        try
+        {
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Ошибка");
+        }
+    }
+
+    private void EditSafe(int id)
+    {
+        try
+        {
+            EditRecord(id);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Ошибка");
+        }
     }
 
     private bool Matches(params string[] values)
     {
-        return values.Any(value => value.Contains(search.Text, StringComparison.OrdinalIgnoreCase));
+        foreach (string value in values)
+        {
+            if (value.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
     private void Columns(params string[] names)
@@ -87,70 +141,109 @@ public class MainForm : Form
 
     private void Reload()
     {
-        using var db = new ContextFactory().CreateDbContext(Array.Empty<string>());
+        using SouvlakiContext db = new ContextFactory().CreateDbContext(Array.Empty<string>());
 
-        switch (section)
+        if (section == "Меню" || section == "Блюда")
         {
-            case "Меню":
-            case "Блюда":
-                Columns("ID", "Блюдо", "Категория", "Цена");
-                var categories = db.Categories.ToList();
-                foreach (var p in db.Products.ToList())
-                {
-                    string category = categories.First(c => c.Id == p.CategoryId).Name;
-                    if (Matches(p.Name, category))
-                        grid.Rows.Add(p.Id, p.Name, category, p.Price);
-                }
-                break;
-
-            case "Клиенты":
-                Columns("ID", "Имя", "Телефон");
-                foreach (var c in db.Customers.ToList())
-                    if (Matches(c.Name, c.Phone))
-                        grid.Rows.Add(c.Id, c.Name, c.Phone);
-                break;
-
-            case "Заказы":
-                Columns("ID", "Дата", "Клиент", "Сотрудник", "Блюда", "Оплата", "Сумма");
-                var customers = db.Customers.ToList();
-                var employees = db.Employees.ToList();
-                var products = db.Products.ToList();
-                var items = db.OrderItems.ToList();
-                var payments = db.Payments.ToList();
-                var methods = db.PaymentMethods.ToList();
-
-                foreach (var o in db.Orders.OrderByDescending(x => x.Id).ToList())
-                {
-                    var customer = customers.First(c => c.Id == o.CustomerId);
-                    string dishes = string.Join(", ", items.Where(i => i.OrderId == o.Id)
-                        .Select(i => products.First(p => p.Id == i.ProductId).Name + " x " + i.Quantity));
-                    var payment = payments.FirstOrDefault(p => p.OrderId == o.Id);
-                    string method = payment == null ? "" : methods.First(m => m.Id == payment.PaymentMethodId).Name;
-                    if (Matches(o.Id.ToString(), customer.Name, customer.Phone, dishes))
-                        grid.Rows.Add(o.Id, o.Date.ToString("dd.MM.yyyy"), customer.Name,
-                            employees.First(e => e.Id == o.EmployeeId).Name, dishes, method,
-                            payments.Where(p => p.OrderId == o.Id).Sum(p => p.Amount));
-                }
-                break;
-
-            case "Сотрудники":
-                Columns("ID", "Имя");
-                foreach (var e in db.Employees.ToList())
-                    if (Matches(e.Name)) grid.Rows.Add(e.Id, e.Name);
-                break;
-
-            case "Категории":
-                Columns("ID", "Название");
-                foreach (var c in db.Categories.ToList())
-                    if (Matches(c.Name)) grid.Rows.Add(c.Id, c.Name);
-                break;
-
-            case "Способы оплаты":
-                Columns("ID", "Название");
-                foreach (var m in db.PaymentMethods.ToList())
-                    if (Matches(m.Name)) grid.Rows.Add(m.Id, m.Name);
-                break;
+            Columns("ID", "Блюдо", "Категория", "Цена");
+            foreach (Product product in db.Products.ToList())
+            {
+                Category? category = db.Categories.Find(product.CategoryId);
+                if (category != null && Matches(product.Name, category.Name))
+                    grid.Rows.Add(product.Id, product.Name, category.Name, product.Price);
+            }
         }
+        else if (section == "Клиенты")
+        {
+            Columns("ID", "Имя", "Телефон");
+            foreach (Customer customer in db.Customers.ToList())
+            {
+                if (Matches(customer.Name, customer.Phone))
+                    grid.Rows.Add(customer.Id, customer.Name, customer.Phone);
+            }
+        }
+        else if (section == "Заказы")
+        {
+            ShowOrders(db);
+        }
+        else if (section == "Сотрудники")
+        {
+            Columns("ID", "Имя");
+            foreach (Employee employee in db.Employees.ToList())
+            {
+                if (Matches(employee.Name))
+                    grid.Rows.Add(employee.Id, employee.Name);
+            }
+        }
+        else if (section == "Категории")
+        {
+            Columns("ID", "Название");
+            foreach (Category category in db.Categories.ToList())
+            {
+                if (Matches(category.Name))
+                    grid.Rows.Add(category.Id, category.Name);
+            }
+        }
+        else if (section == "Способы оплаты")
+        {
+            Columns("ID", "Название");
+            foreach (PaymentMethod method in db.PaymentMethods.ToList())
+            {
+                if (Matches(method.Name))
+                    grid.Rows.Add(method.Id, method.Name);
+            }
+        }
+    }
+
+    private void ShowOrders(SouvlakiContext db)
+    {
+        Columns("ID", "Дата", "Клиент", "Сотрудник", "Блюда", "Оплата", "Сумма");
+        List<OrderItem> items = db.OrderItems.ToList();
+        List<Payment> payments = db.Payments.ToList();
+
+        foreach (Order order in db.Orders.ToList())
+        {
+            Customer? customer = db.Customers.Find(order.CustomerId);
+            Employee? employee = db.Employees.Find(order.EmployeeId);
+            if (customer == null || employee == null)
+                continue;
+
+            string dishes = "";
+            foreach (OrderItem item in items)
+            {
+                if (item.OrderId != order.Id)
+                    continue;
+
+                Product? product = db.Products.Find(item.ProductId);
+                if (product == null)
+                    continue;
+
+                if (dishes != "")
+                    dishes += ", ";
+
+                dishes += product.Name + " x " + item.Quantity;
+            }
+
+            string methodName = "";
+            decimal amount = 0;
+            foreach (Payment payment in payments)
+            {
+                if (payment.OrderId != order.Id)
+                    continue;
+
+                PaymentMethod? method = db.PaymentMethods.Find(payment.PaymentMethodId);
+                if (method != null && methodName == "")
+                    methodName = method.Name;
+
+                amount += payment.Amount;
+            }
+
+            if (Matches(order.Id.ToString(), customer.Name, customer.Phone, dishes))
+                grid.Rows.Add(order.Id, order.Date.ToString("dd.MM.yyyy"), customer.Name,
+                    employee.Name, dishes, methodName, amount);
+        }
+
+        grid.Sort(grid.Columns[0], System.ComponentModel.ListSortDirection.Descending);
     }
 
     private void EditRecord(int id)
@@ -158,76 +251,114 @@ public class MainForm : Form
         if (section == "Меню" || (!isAdmin && section != "Клиенты" && section != "Заказы"))
             return;
 
-        using var db = new ContextFactory().CreateDbContext(Array.Empty<string>());
+        using SouvlakiContext db = new ContextFactory().CreateDbContext(Array.Empty<string>());
 
         if (section == "Заказы")
         {
             if (id != 0) return;
-            using var order = new OrderForm(db);
+            using OrderForm order = new OrderForm(db);
             if (order.ShowDialog(this) == DialogResult.OK) Reload();
             return;
         }
 
-        using var form = new EditForm(section, section == "Клиенты", section == "Блюда");
+        using EditForm form = new EditForm(section, section == "Клиенты", section == "Блюда");
 
-        switch (section)
+        if (section == "Клиенты")
         {
-            case "Клиенты":
-                var c = id == 0 ? new Customer() : db.Customers.Find(id);
-                if (c == null) return;
-                form.NameInput.Text = c.Name;
-                form.PhoneInput.Text = c.Phone;
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                c.Name = form.NameInput.Text.Trim();
-                c.Phone = form.PhoneInput.Text.Trim();
-                if (id == 0) db.Customers.Add(c);
-                break;
-
-            case "Блюда":
-                var p = id == 0 ? new Product() : db.Products.Find(id);
-                if (p == null) return;
-                form.NameInput.Text = p.Name;
-                if (id != 0) form.PriceInput.Value = p.Price;
-                form.CategoryInput.DisplayMember = "Name";
-                form.CategoryInput.ValueMember = "Id";
-                form.CategoryInput.DataSource = db.Categories.ToList();
-                if (id != 0) form.CategoryInput.SelectedValue = p.CategoryId;
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                p.Name = form.NameInput.Text.Trim();
-                p.Price = form.PriceInput.Value;
-                p.CategoryId = (int)form.CategoryInput.SelectedValue!;
-                if (id == 0) db.Products.Add(p);
-                break;
-
-            case "Сотрудники":
-                var e = id == 0 ? new Employee() : db.Employees.Find(id);
-                if (e == null) return;
-                form.NameInput.Text = e.Name;
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                e.Name = form.NameInput.Text.Trim();
-                if (id == 0) db.Employees.Add(e);
-                break;
-
-            case "Категории":
-                var category = id == 0 ? new Category() : db.Categories.Find(id);
-                if (category == null) return;
-                form.NameInput.Text = category.Name;
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                category.Name = form.NameInput.Text.Trim();
-                if (id == 0) db.Categories.Add(category);
-                break;
-
-            case "Способы оплаты":
-                var method = id == 0 ? new PaymentMethod() : db.PaymentMethods.Find(id);
-                if (method == null) return;
-                form.NameInput.Text = method.Name;
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                method.Name = form.NameInput.Text.Trim();
-                if (id == 0) db.PaymentMethods.Add(method);
-                break;
-
-            default:
+            Customer? customer = new Customer();
+            if (id != 0)
+                customer = db.Customers.Find(id);
+            if (customer == null)
                 return;
+
+            form.NameInput.Text = customer.Name;
+            form.PhoneInput.Text = customer.Phone;
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            customer.Name = form.NameInput.Text.Trim();
+            customer.Phone = form.PhoneInput.Text.Trim();
+            if (id == 0)
+                db.Customers.Add(customer);
+        }
+        else if (section == "Блюда")
+        {
+            Product? product = new Product();
+            if (id != 0)
+                product = db.Products.Find(id);
+            if (product == null)
+                return;
+
+            form.NameInput.Text = product.Name;
+            if (id != 0)
+                form.PriceInput.Value = product.Price;
+
+            form.CategoryInput.DisplayMember = "Name";
+            form.CategoryInput.ValueMember = "Id";
+            form.CategoryInput.DataSource = db.Categories.ToList();
+            if (id != 0)
+                form.CategoryInput.SelectedValue = product.CategoryId;
+
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            product.Name = form.NameInput.Text.Trim();
+            product.Price = form.PriceInput.Value;
+            product.CategoryId = Convert.ToInt32(form.CategoryInput.SelectedValue);
+            if (id == 0)
+                db.Products.Add(product);
+        }
+        else if (section == "Сотрудники")
+        {
+            Employee? employee = new Employee();
+            if (id != 0)
+                employee = db.Employees.Find(id);
+            if (employee == null)
+                return;
+
+            form.NameInput.Text = employee.Name;
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            employee.Name = form.NameInput.Text.Trim();
+            if (id == 0)
+                db.Employees.Add(employee);
+        }
+        else if (section == "Категории")
+        {
+            Category? category = new Category();
+            if (id != 0)
+                category = db.Categories.Find(id);
+            if (category == null)
+                return;
+
+            form.NameInput.Text = category.Name;
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            category.Name = form.NameInput.Text.Trim();
+            if (id == 0)
+                db.Categories.Add(category);
+        }
+        else if (section == "Способы оплаты")
+        {
+            PaymentMethod? method = new PaymentMethod();
+            if (id != 0)
+                method = db.PaymentMethods.Find(id);
+            if (method == null)
+                return;
+
+            form.NameInput.Text = method.Name;
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            method.Name = form.NameInput.Text.Trim();
+            if (id == 0)
+                db.PaymentMethods.Add(method);
+        }
+        else
+        {
+            return;
         }
 
         db.SaveChanges();

@@ -13,15 +13,26 @@ public class EditForm : Form
         Width = 290, DropDownStyle = ComboBoxStyle.DropDownList
     };
 
+    private readonly bool phone;
+    private readonly bool product;
+
     public EditForm(string title, bool phone = false, bool product = false)
     {
+        this.phone = phone;
+        this.product = product;
         Text = title;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(340, product ? 270 : phone ? 205 : 145);
+        int height = 145;
+        if (product)
+            height = 270;
+        else if (phone)
+            height = 205;
+
+        ClientSize = new Size(340, height);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
 
-        var panel = new FlowLayoutPanel
+        FlowLayoutPanel panel = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, Padding = new Padding(15)
@@ -46,22 +57,24 @@ public class EditForm : Form
             panel.Controls.Add(CategoryInput);
         }
 
-        var save = new Button { Text = "Сохранить", Width = 290, Height = 32 };
-        save.Click += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(NameInput.Text) ||
-                (phone && string.IsNullOrWhiteSpace(PhoneInput.Text)) ||
-                (product && CategoryInput.SelectedItem == null))
-            {
-                MessageBox.Show("Заполните все поля.");
-                return;
-            }
-
-            DialogResult = DialogResult.OK;
-        };
+        Button save = new Button { Text = "Сохранить", Width = 290, Height = 32 };
+        save.Click += Save_Click;
 
         panel.Controls.Add(save);
         Controls.Add(panel);
         AcceptButton = save;
+    }
+
+    private void Save_Click(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(NameInput.Text) ||
+            (phone && string.IsNullOrWhiteSpace(PhoneInput.Text)) ||
+            (product && CategoryInput.SelectedItem == null))
+        {
+            MessageBox.Show("Заполните все поля.");
+            return;
+        }
+
+        DialogResult = DialogResult.OK;
     }
 }
