@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Souvlaki.Data;
 using Souvlaki.Models;
 
 namespace Souvlaki.Controllers;

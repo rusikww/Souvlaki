@@ -2,7 +2,7 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Souvlaki.Data;
+using Souvlaki.Models;
 
 namespace Souvlaki.Migrations;
 

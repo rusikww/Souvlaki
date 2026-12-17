@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using Souvlaki.Models;
 
-namespace Souvlaki.Data;
+namespace Souvlaki.Models;
 
 public class SouvlakiContext : DbContext
 {
