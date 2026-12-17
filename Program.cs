@@ -1,7 +1,12 @@
+using Microsoft.EntityFrameworkCore;
+using Souvlaki.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddDbContext<SouvlakiContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Souvlaki")));
 
 var app = builder.Build();
 
