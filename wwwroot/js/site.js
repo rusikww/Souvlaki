@@ -1,4 +1,12 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+const search = document.getElementById("search");
 
-// Write your JavaScript code.
+if (search) {
+    search.addEventListener("input", function () {
+        const value = search.value.toLowerCase();
+        const rows = document.querySelectorAll("#menu tbody tr");
+
+        for (const row of rows) {
+            row.hidden = !row.cells[0].textContent.toLowerCase().includes(value);
+        }
+    });
+}
