@@ -9,11 +9,26 @@
 </head>
 <body>
     <header class="border-bottom mb-4">
-        <nav class="container py-3">
-            <a asp-controller="Home" asp-action="Index">Souvlaki</a>
+        <nav class="container py-3 d-flex align-items-center gap-3 flex-wrap">
+            <a class="brand" asp-controller="Home" asp-action="Index">Souvlaki</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a asp-controller="Home" asp-action="Index">Меню</a>
+                <a asp-controller="Orders" asp-action="Index">Заказы</a>
+                <a asp-controller="Customers" asp-action="Index">Клиенты</a>
+                @if (User.IsInRole("Admin"))
+                {
+                    <a asp-controller="Products" asp-action="Index">Блюда</a>
+                    <a asp-controller="Directory" asp-action="Index">Справочники</a>
+                }
+                <span class="ms-auto">@User.Identity.Name</span>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button class="btn btn-outline-success btn-sm">Выйти</button>
+                </form>
+            }
         </nav>
     </header>
-    <main class="container">
+    <main class="container pb-4">
         @RenderBody()
     </main>
     <script src="~/js/site.js" asp-append-version="true"></script>
