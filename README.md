@@ -21,6 +21,7 @@
 - ASP.NET Core MVC
 - Entity Framework Core
 - SQL Server
+- HTML, CSS, JavaScript
 - GitHub
 
 ## Требования заказчика
@@ -66,6 +67,65 @@
 | OrderItems | Состав заказа |
 | Payments | Оплата |
 | PaymentMethods | Способы оплаты |
+
+## ER-диаграмма
+
+```mermaid
+erDiagram
+    Categories ||--o{ Products : CategoryId
+    Customers ||--o{ Orders : CustomerId
+    Employees ||--o{ Orders : EmployeeId
+    Orders ||--o{ OrderItems : OrderId
+    Products ||--o{ OrderItems : ProductId
+    Orders ||--o{ Payments : OrderId
+    PaymentMethods ||--o{ Payments : PaymentMethodId
+    Customers {
+        int Id PK
+        string Name
+        string Phone
+    }
+    Employees {
+        int Id PK
+        string Name
+    }
+    Categories {
+        int Id PK
+        string Name
+    }
+    PaymentMethods {
+        int Id PK
+        string Name
+    }
+    Products {
+        int Id PK
+        string Name
+        decimal Price
+        int CategoryId FK
+    }
+    Orders {
+        int Id PK
+        datetime Date
+        int CustomerId FK
+        int EmployeeId FK
+    }
+    OrderItems {
+        int Id PK
+        int OrderId FK
+        int ProductId FK
+        int Quantity
+        decimal Price
+    }
+    Payments {
+        int Id PK
+        int OrderId FK
+        int PaymentMethodId FK
+        decimal Amount
+    }
+```
+
+## Миграции
+
+Первая миграция создаёт 8 таблиц и внешние ключи. Вторая переносит все 8 заказов из ТЗ в нормализованные таблицы.
 
 ## Этапы разработки
 
