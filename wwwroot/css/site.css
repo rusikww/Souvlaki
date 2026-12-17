@@ -9,13 +9,24 @@ header {
 
 header a {
     color: #405c36;
-    font-size: 24px;
-    font-weight: bold;
     text-decoration: none;
 }
 
+header .brand {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.edit-form {
+    max-width: 480px;
+}
+
+.quantity {
+    max-width: 110px;
+}
+
 main {
-    max-width: 900px;
+    max-width: 1100px;
 }
 
 h1 {
