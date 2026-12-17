@@ -17,3 +17,10 @@ JOIN Customers c ON c.Id = o.CustomerId
 JOIN OrderItems i ON i.OrderId = o.Id
 JOIN Products p ON p.Id = i.ProductId
 ORDER BY o.Id;
+
+SELECT o.Id, SUM(i.Price * i.Quantity) AS OrderTotal,
+       (SELECT SUM(p.Amount) FROM Payments p WHERE p.OrderId = o.Id) AS Paid
+FROM Orders o
+JOIN OrderItems i ON i.OrderId = o.Id
+GROUP BY o.Id
+ORDER BY o.Id;
