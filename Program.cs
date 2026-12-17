@@ -1,40 +1,28 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Souvlaki.Models;
 
-var builder = WebApplication.CreateBuilder(args);
+namespace Souvlaki;
 
-builder.Services.AddControllersWithViews();
-builder.Services.AddDbContext<SouvlakiContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Souvlaki")));
-
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/Denied";
-    });
-builder.Services.AddAuthorization();
-
-var app = builder.Build();
-
-if (!app.Environment.IsDevelopment())
+internal static class Program
 {
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+    [STAThread]
+    static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+
+        using var login = new LoginForm();
+        if (login.ShowDialog() != DialogResult.OK)
+            return;
+
+        try
+        {
+            using var db = new ContextFactory().CreateDbContext(Array.Empty<string>());
+            db.Database.Migrate();
+            Application.Run(new MainForm(login.IsAdmin));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
 }
-
-app.UseHttpsRedirection();
-app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapStaticAssets();
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
-
-app.Run();
